@@ -1,0 +1,210 @@
+using System;
+
+public class Tetromino
+{
+    public int[,] Shape { get; private set; }
+    public int Width { get; private set; }
+    public int Height { get; private set; }
+
+    public Tetromino(int[,] shape)
+    {
+        Shape = shape;
+        Width = shape.GetLength(1);
+        Height = shape.GetLength(0);
+    }
+
+    public void Rotate()
+    {
+        int[,] rotatedShape = new int[Width, Height];
+        for (int y = 0; y < Height; y++)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                rotatedShape[x, Height - 1 - y] = Shape[y, x];
+            }
+        }
+        Shape = rotatedShape;
+        Width = Shape.GetLength(1);
+        Height = Shape.GetLength(0);
+    }
+}
+public class GameField
+{
+    private int[,] field;
+    public int Width { get; private set; }
+    public int Height { get; private set; }
+
+    public GameField(int width, int height)
+    {
+        Width = width;
+        Height = height;
+        field = new int[height, width];
+    }
+
+    public bool CanPlaceTetromino(Tetromino tetromino, int offsetX, int offsetY)
+    {
+        for (int y = 0; y < tetromino.Height; y++)
+        {
+            for (int x = 0; x < tetromino.Width; x++)
+            {
+                if (tetromino.Shape[y, x] != 0)
+                {
+                    int newX = x + offsetX;
+                    int newY = y + offsetY;
+
+                    if (newX < 0 || newX >= Width || newY >= Height || newY < 0 || field[newY, newX] != 0)
+                    {
+                        return false;
+                    }
+                }
+            }
+        }
+        return true;
+    }
+
+    public void PlaceTetromino(Tetromino tetromino, int offsetX, int offsetY)
+    {
+        for (int y = 0; y < tetromino.Height; y++)
+        {
+            for (int x = 0; x < tetromino.Width; x++)
+            {
+                if (tetromino.Shape[y, x] != 0)
+                {
+                    field[y + offsetY, x + offsetX] = 1;
+                }
+            }
+        }
+    }
+
+    public void ClearLines()
+    {
+        for (int y = Height - 1; y >= 0; y--)
+        {
+            bool fullLine = true;
+            for (int x = 0; x < Width; x++)
+            {
+                if (field[y, x] == 0)
+                {
+                    fullLine = false;
+                    break;
+                }
+            }
+            if (fullLine)
+            {
+                for (int moveY = y; moveY > 0; moveY--)
+                {
+                    for (int x = 0; x < Width; x++)
+                    {
+                        field[moveY, x] = field[moveY - 1, x];
+                    }
+                }
+                for (int x = 0; x < Width; x++)
+                {
+                    field[0, x] = 0;
+                }
+                y++; // Проверяем ту же строку снова
+            }
+        }
+    }
+
+    public void Draw()
+    {
+        Console.Clear();
+        for (int y = 0; y < Height; y++)
+        {
+            for (int x = 0; x < Width; x++)
+            {
+                Console.Write(field[y, x] == 0 ? "." : "#");
+            }
+            Console.WriteLine();
+        }
+    }
+
+    public bool IsGameOver()
+    {
+        for (int x = 0; x < Width; x++)
+        {
+            if (field[0, x] != 0)
+            {
+                return true;
+            }
+        }
+        return false;
+    }
+}
+using System;
+using System.Threading;
+
+class Program
+{
+    static void Main(string[] args)
+    {
+        GameField gameField = new GameField(10, 20);
+        Tetromino currentTetromino = new Tetromino(new int[,] { { 1, 1, 1, 1 } }); // Прямой тетромино
+        int positionX = 3;
+        int positionY = 0;
+
+        while (true)
+        {
+            if (gameField.CanPlaceTetromino(currentTetromino, positionX, positionY + 1))
+            {
+                positionY++;
+            }
+            else
+            {
+                gameField.PlaceTetromino(currentTetromino, positionX, positionY);
+                gameField.ClearLines();
+                if (gameField.IsGameOver())
+                {
+                    Console.Clear();
+                    Console.WriteLine("Игра окончена!");
+                    break;
+                }
+                currentTetromino = new Tetromino(new int[,] { { 1, 1, 1, 1 } }); // Снова прямой тетромино
+                positionX = 3;
+                positionY = 0;
+            }
+
+            gameField.Draw();
+            Thread.Sleep(500); // Задержка для падения тетромино
+        }
+    }
+}
+while (true)
+{
+    if (Console.KeyAvailable)
+    {
+        var key = Console.ReadKey(true).Key;
+        switch (key)
+        {
+            case ConsoleKey.LeftArrow:
+                if (gameField.CanPlaceTetromino(currentTetromino, positionX - 1, positionY))
+                {
+                    positionX--;
+                }
+                break;
+            case ConsoleKey.RightArrow:
+                if (gameField.CanPlaceTetromino(currentTetromino, positionX + 1, positionY))
+                {
+                    positionX++;
+                }
+                break;
+            case ConsoleKey.UpArrow:
+                currentTetromino.Rotate();
+                if (!gameField.CanPlaceTetromino(currentTetromino, positionX, positionY))
+                {
+                    currentTetromino.Rotate(); // Возврат назад, если не помещается
+                    currentTetromino.Rotate();
+                    currentTetromino.Rotate();
+                }
+                break;
+            case ConsoleKey.DownArrow:
+                if (gameField.CanPlaceTetromino(currentTetromino, positionX, positionY + 1))
+                {
+                    positionY++;
+                }
+                break;
+        }
+    }
+
+}
